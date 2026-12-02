@@ -1,0 +1,48 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: school
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: school_portal
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U school -d school_portal"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql+psycopg://school:${POSTGRES_PASSWORD}@db:5432/school_portal
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET to 32+ random characters}
+      PG_DUMP_PATH: pg_dump
+      ENABLE_SCHEDULER: "true"
+      TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-false}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-}
+      BIOMETRIC_DEVICE_KEYS: ${BIOMETRIC_DEVICE_KEYS:-}
+      GDRIVE_CREDENTIALS_FILE: ${GDRIVE_CREDENTIALS_FILE:-}
+      GDRIVE_FOLDER_ID: ${GDRIVE_FOLDER_ID:-}
+      SMS_HTTP_URL: ${SMS_HTTP_URL:-}
+      SMS_HTTP_API_KEY: ${SMS_HTTP_API_KEY:-}
+      SCHOOL_CODE: ${SCHOOL_CODE:-SCH}
+    volumes:
+      - uploads:/srv/storage
+      - backups:/srv/backups
+      - ./secrets:/srv/secrets:ro
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  uploads:
+  backups:
