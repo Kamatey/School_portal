@@ -4,6 +4,8 @@ FastAPI + PostgreSQL backend for a preparatory school (Creche to JHS 3). It cove
 
 Interactive API docs are served at `/docs` when `ENVIRONMENT` is not `production`.
 
+For a ready-made demo school with a login for every role (password `Demo1234`), run `python -m app.cli reset-dev-db --yes` and then `python -m app.cli demo-data` on a development database.
+
 ## Run it
 
 ### With Docker

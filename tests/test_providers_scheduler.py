@@ -173,3 +173,30 @@ def test_advisory_lock_lets_only_one_worker_run_a_job():
             assert second is False
     with exclusive(LOCK_CLEANUP) as again:
         assert again is True
+
+
+def test_parallel_startups_seed_without_clashing():
+    from concurrent.futures import ThreadPoolExecutor
+
+    from sqlalchemy import delete, func, select
+
+    from app.models.academics import GradeBoundary
+    from app.models.core import RolePermission
+    from app.services import seed
+
+    with SessionLocal() as db:
+        db.execute(delete(RolePermission))
+        db.execute(delete(GradeBoundary))
+        db.commit()
+
+    def start(_):
+        with SessionLocal() as db:
+            seed.seed_essentials(db)
+            db.commit()
+        return True
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        assert all(pool.map(start, range(4)))
+    with SessionLocal() as db:
+        assert db.scalar(select(func.count()).select_from(GradeBoundary)) == 18
+        assert db.scalar(select(func.count()).select_from(RolePermission)) > 50

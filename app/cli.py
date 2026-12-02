@@ -1,13 +1,20 @@
 import argparse
 import getpass
+import json
 import sys
+from pathlib import Path
 
-from app.core.database import session_scope
+from alembic.config import Config
+from sqlalchemy import text
+
+from alembic import command
+from app.core.config import get_settings
+from app.core.database import engine, session_scope
 from app.core.errors import AppError
 from app.models.enums import Role
 from app.services import auth as auth_service
 from app.services import backup as backup_service
-from app.services import seed
+from app.services import demo, seed
 from app.services.notifications import dispatch_queued
 
 
@@ -49,6 +56,32 @@ def dispatch(_: argparse.Namespace) -> int:
     return 0
 
 
+def load_demo(_: argparse.Namespace) -> int:
+    with session_scope() as db:
+        summary = demo.load_demo_data(db)
+    print("Demo school loaded. Every demo account uses the password", demo.DEMO_PASSWORD)
+    print(json.dumps(summary, indent=2))
+    return 0
+
+
+def reset_dev_db(args: argparse.Namespace) -> int:
+    if get_settings().is_production:
+        print("Refusing to reset a production database", file=sys.stderr)
+        return 1
+    if not args.yes:
+        print("This deletes every row in the database. Add --yes to confirm.", file=sys.stderr)
+        return 1
+    with engine.begin() as connection:
+        connection.execute(text("DROP SCHEMA public CASCADE"))
+        connection.execute(text("CREATE SCHEMA public"))
+    root = Path(__file__).resolve().parent.parent
+    config = Config(str(root / "alembic.ini"))
+    config.set_main_option("script_location", str(root / "alembic"))
+    command.upgrade(config, "head")
+    print("Database emptied and rebuilt from migrations")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -64,6 +97,12 @@ def build_parser() -> argparse.ArgumentParser:
     ).set_defaults(func=seed_defaults)
     sub.add_parser("backup", help="Run a database backup now").set_defaults(func=run_backup)
     sub.add_parser("dispatch", help="Send queued SMS and notifications").set_defaults(func=dispatch)
+    sub.add_parser("demo-data", help="Fill an empty database with a demo school").set_defaults(
+        func=load_demo
+    )
+    reset = sub.add_parser("reset-dev-db", help="Empty the development database and re-migrate")
+    reset.add_argument("--yes", action="store_true")
+    reset.set_defaults(func=reset_dev_db)
     return parser
 
 

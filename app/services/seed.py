@@ -1,4 +1,4 @@
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.core.permissions import DEFAULT_ROLE_PERMISSIONS
@@ -134,7 +134,11 @@ def seed_subjects(db: Session) -> int:
     return added
 
 
+SEED_LOCK = 7_300_301
+
+
 def seed_essentials(db: Session) -> None:
+    db.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": SEED_LOCK})
     seed_permissions(db)
     seed_grade_scale(db)
     seed_school_profile(db)

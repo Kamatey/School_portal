@@ -12,6 +12,8 @@ class Settings(BaseSettings):
 
     app_name: str = "School Portal"
     environment: Literal["development", "test", "production"] = "development"
+    log_level: str = "INFO"
+    sql_echo: bool = False
     database_url: str = "postgresql+psycopg://school:school@localhost:5443/school_portal"
     db_pool_size: int = 10
     db_max_overflow: int = 20
